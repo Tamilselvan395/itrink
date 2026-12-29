@@ -8,6 +8,7 @@ use App\Models\OrderAddress;
 use App\Models\OrderItem;
 use App\Services\CartService;
 use App\Services\OrderAttributionService;
+use App\Services\OrderNotificationService;
 use App\Services\RazorpayService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -23,7 +24,8 @@ class CheckoutController extends Controller
     public function __construct(
         protected CartService $cartService,
         protected RazorpayService $razorpayService,
-        protected OrderAttributionService $attributionService
+        protected OrderAttributionService $attributionService,
+        protected OrderNotificationService $notificationService
     ) {}
 
     public function index(): View|RedirectResponse
@@ -141,6 +143,8 @@ class CheckoutController extends Controller
                 );
             });
 
+            $this->notificationService->sendOrderPlacedNotifications($order);
+
             return redirect()->route('checkout.success', $order->order_number);
         } catch (\Throwable $e) {
             return back()->withInput()->with('error', 'An error occurred while placing your order. Please try again: ' . $e->getMessage());
@@ -175,13 +179,19 @@ class CheckoutController extends Controller
             ], 422);
         }
 
-        DB::transaction(function () use ($order, $validated): void {
+        $wasNewlyPaid = false;
+
+        DB::transaction(function () use ($order, $validated, &$wasNewlyPaid): void {
             if ($order->payment_status !== 'paid') {
-                $order->update([
-                    'payment_status'         => 'paid',
-                    'status'                 => 'confirmed',
-                    'payment_transaction_id' => $validated['razorpay_payment_id'],
-                ]);
+                $wasNewlyPaid = true;
+
+                OrderNotificationService::withoutStatusNotifications(function () use ($order, $validated): void {
+                    $order->update([
+                        'payment_status'         => 'paid',
+                        'status'                 => 'confirmed',
+                        'payment_transaction_id' => $validated['razorpay_payment_id'],
+                    ]);
+                });
 
                 foreach ($order->items as $item) {
                     if ($item->variant && $item->variant->stock_quantity >= $item->quantity) {
@@ -195,6 +205,10 @@ class CheckoutController extends Controller
 
             $this->clearActiveCart();
         });
+
+        if ($wasNewlyPaid) {
+            $this->notificationService->sendOrderPlacedNotifications($order);
+        }
 
         return response()->json([
             'success'      => true,

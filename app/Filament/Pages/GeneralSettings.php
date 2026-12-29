@@ -3,10 +3,14 @@
 namespace App\Filament\Pages;
 
 use App\Models\Setting;
+use App\Services\OrderNotificationService;
 use BackedEnum;
+use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\TagsInput;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
 use Filament\Notifications\Notification;
@@ -57,6 +61,13 @@ class GeneralSettings extends Page implements HasForms
             'social_youtube' => Setting::get('social_youtube', 'https://youtube.com'),
             'standard_shipping_fee' => Setting::get('standard_shipping_fee', 50.00),
             'free_shipping_threshold' => Setting::get('free_shipping_threshold', 499.00),
+            'admin_order_emails' => Setting::get('admin_order_emails', ''),
+            'notify_admin_on_new_order' => filter_var(Setting::get('notify_admin_on_new_order', '1'), FILTER_VALIDATE_BOOLEAN),
+            'notify_admin_on_status_change' => filter_var(Setting::get('notify_admin_on_status_change', '1'), FILTER_VALIDATE_BOOLEAN),
+            'notify_customer_on_new_order' => filter_var(Setting::get('notify_customer_on_new_order', '1'), FILTER_VALIDATE_BOOLEAN),
+            'notify_customer_on_status_change' => filter_var(Setting::get('notify_customer_on_status_change', '1'), FILTER_VALIDATE_BOOLEAN),
+            'customer_notify_statuses' => app(OrderNotificationService::class)->getConfiguredStatuses('customer_notify_statuses'),
+            'admin_notify_statuses' => app(OrderNotificationService::class)->getConfiguredStatuses('admin_notify_statuses'),
         ]);
     }
 
@@ -183,6 +194,42 @@ class GeneralSettings extends Page implements HasForms
                     ])
                     ->columns(2)
                     ->columnSpanFull(),
+
+                Section::make('Order Notifications')
+                    ->description('Manage multiple admin notification emails and which order stages trigger customer & admin emails.')
+                    ->schema([
+                        TagsInput::make('admin_order_emails')
+                            ->label('Admin Notification Email IDs')
+                            ->placeholder('Type an email and press Enter')
+                            ->separator(',')
+                            ->nestedRecursiveRules(['email'])
+                            ->helperText('Add one or more admin email addresses. Leave empty to fall back to Support Email.')
+                            ->columnSpanFull(),
+                        Toggle::make('notify_admin_on_new_order')
+                            ->label('Notify Admin on New Order')
+                            ->default(true),
+                        Toggle::make('notify_admin_on_status_change')
+                            ->label('Notify Admin on Status Change')
+                            ->default(true),
+                        Toggle::make('notify_customer_on_new_order')
+                            ->label('Send Order Confirmation to Customer')
+                            ->default(true),
+                        Toggle::make('notify_customer_on_status_change')
+                            ->label('Send Status Updates to Customer')
+                            ->default(true),
+                        CheckboxList::make('customer_notify_statuses')
+                            ->label('Customer Statuses to Notify')
+                            ->options(OrderNotificationService::ALL_STATUSES)
+                            ->columns(4)
+                            ->columnSpanFull(),
+                        CheckboxList::make('admin_notify_statuses')
+                            ->label('Admin Statuses to Notify')
+                            ->options(OrderNotificationService::ALL_STATUSES)
+                            ->columns(4)
+                            ->columnSpanFull(),
+                    ])
+                    ->columns(2)
+                    ->columnSpanFull(),
             ])
             ->statePath('data');
     }
@@ -211,10 +258,27 @@ class GeneralSettings extends Page implements HasForms
             'social_youtube' => 'social',
             'standard_shipping_fee' => 'shipping',
             'free_shipping_threshold' => 'shipping',
+            'admin_order_emails' => 'notifications',
+            'notify_admin_on_new_order' => 'notifications',
+            'notify_admin_on_status_change' => 'notifications',
+            'notify_customer_on_new_order' => 'notifications',
+            'notify_customer_on_status_change' => 'notifications',
+            'customer_notify_statuses' => 'notifications',
+            'admin_notify_statuses' => 'notifications',
         ];
 
         foreach ($fields as $key => $group) {
-            Setting::set($key, $state[$key] ?? null, $group);
+            $value = $state[$key] ?? null;
+
+            if (in_array($key, ['customer_notify_statuses', 'admin_notify_statuses'], true)) {
+                $value = json_encode(array_values(is_array($value) ? $value : []));
+            } elseif (in_array($key, ['notify_admin_on_new_order', 'notify_admin_on_status_change', 'notify_customer_on_new_order', 'notify_customer_on_status_change'], true)) {
+                $value = $value ? '1' : '0';
+            } elseif ($key === 'admin_order_emails' && is_array($value)) {
+                $value = implode(',', $value);
+            }
+
+            Setting::set($key, $value, $group);
         }
 
         Notification::make()
