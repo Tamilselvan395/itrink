@@ -37,6 +37,11 @@ class RazorpayService
         $amountInPaise = (int) round($amountInInr * 100);
 
         $response = Http::withBasicAuth($this->getKeyId(), $this->getKeySecret())
+            ->withOptions([
+                'curl' => [
+                    CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4,
+                ],
+            ])
             ->acceptJson()
             ->post('https://api.razorpay.com/v1/orders', [
                 'amount' => $amountInPaise,
