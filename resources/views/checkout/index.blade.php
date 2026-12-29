@@ -149,6 +149,92 @@
                             @endforeach
                         </div>
 
+                        {{-- Promotional Coupon --}}
+                        <div class="mb-5 pt-4 border-t border-gray-100"
+                             x-data="{
+                                 couponCode: '',
+                                 couponError: '',
+                                 couponBusy: false,
+                                 async applyCoupon() {
+                                     const code = this.couponCode.trim();
+                                     if (!code) {
+                                         this.couponError = 'Please enter a coupon code.';
+                                         return;
+                                     }
+                                     this.couponBusy = true;
+                                     this.couponError = '';
+                                     try {
+                                         const res = await fetch('{{ route('cart.coupon.apply') }}', {
+                                             method: 'POST',
+                                             headers: {
+                                                 'Content-Type': 'application/json',
+                                                 'Accept': 'application/json',
+                                                 'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                                             },
+                                             body: JSON.stringify({ code })
+                                         });
+                                         const data = await res.json();
+                                         if (res.ok && data.success) {
+                                             window.location.reload();
+                                         } else {
+                                             this.couponError = data.message || 'Invalid or expired coupon code.';
+                                         }
+                                     } catch (e) {
+                                         this.couponError = 'Unable to apply coupon. Please try again.';
+                                     } finally {
+                                         this.couponBusy = false;
+                                     }
+                                 },
+                                 async removeCoupon() {
+                                     this.couponBusy = true;
+                                     this.couponError = '';
+                                     try {
+                                         const res = await fetch('{{ route('cart.coupon.remove') }}', {
+                                             method: 'DELETE',
+                                             headers: {
+                                                 'Accept': 'application/json',
+                                                 'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                                             }
+                                         });
+                                         if (res.ok) {
+                                             window.location.reload();
+                                         }
+                                     } catch (e) {
+                                         this.couponError = 'Unable to remove coupon. Please try again.';
+                                     } finally {
+                                         this.couponBusy = false;
+                                     }
+                                 }
+                             }">
+                            <label class="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-2">Promotional Coupon</label>
+                            @if(!empty($totals['coupon_code']))
+                                <div class="flex items-center justify-between p-3 rounded-xl bg-[#538311]/10 border border-[#538311]/30 text-xs">
+                                    <span class="font-bold text-[#538311]">&check; {{ $totals['coupon_code'] }} Applied</span>
+                                    <button type="button"
+                                            @click="removeCoupon()"
+                                            :disabled="couponBusy"
+                                            class="text-xs text-rose-600 font-bold hover:underline cursor-pointer disabled:opacity-50">
+                                        Remove
+                                    </button>
+                                </div>
+                            @else
+                                <div class="flex gap-2">
+                                    <input type="text"
+                                           x-model="couponCode"
+                                           @keydown.enter.prevent="applyCoupon()"
+                                           placeholder="Enter coupon code"
+                                           class="w-full text-xs px-3 py-2.5 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-[#538311]">
+                                    <button type="button"
+                                            @click="applyCoupon()"
+                                            :disabled="couponBusy"
+                                            class="px-4 py-2.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-semibold transition-colors shrink-0 cursor-pointer disabled:opacity-50">
+                                        <span x-text="couponBusy ? '...' : 'Apply'"></span>
+                                    </button>
+                                </div>
+                            @endif
+                            <p x-show="couponError" x-cloak x-text="couponError" class="text-xs text-rose-600 mt-1.5"></p>
+                        </div>
+
                         {{-- Cost Breakdown --}}
                         <div class="space-y-3 text-sm border-t border-gray-100 pt-4">
                             <div class="flex justify-between text-gray-600">
