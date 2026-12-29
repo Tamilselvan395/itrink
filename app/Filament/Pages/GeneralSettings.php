@@ -55,6 +55,8 @@ class GeneralSettings extends Page implements HasForms
             'social_instagram' => Setting::get('social_instagram', 'https://instagram.com'),
             'social_facebook' => Setting::get('social_facebook', 'https://facebook.com'),
             'social_youtube' => Setting::get('social_youtube', 'https://youtube.com'),
+            'standard_shipping_fee' => Setting::get('standard_shipping_fee', 50.00),
+            'free_shipping_threshold' => Setting::get('free_shipping_threshold', 499.00),
         ]);
     }
 
@@ -160,6 +162,27 @@ class GeneralSettings extends Page implements HasForms
                     ])
                     ->columns(3)
                     ->columnSpanFull(),
+
+                Section::make('Shipping & Delivery Charges')
+                    ->description('Configure the standard delivery charge and free shipping threshold used at checkout.')
+                    ->schema([
+                        TextInput::make('standard_shipping_fee')
+                            ->label('Standard Delivery Charge')
+                            ->numeric()
+                            ->minValue(0)
+                            ->prefix('₹')
+                            ->required()
+                            ->helperText('Charged when the order subtotal (after discount) is below the free shipping threshold.'),
+                        TextInput::make('free_shipping_threshold')
+                            ->label('Free Shipping Minimum Order')
+                            ->numeric()
+                            ->minValue(0)
+                            ->prefix('₹')
+                            ->required()
+                            ->helperText('Orders equal to or above this amount get free delivery (set 0 for always free).'),
+                    ])
+                    ->columns(2)
+                    ->columnSpanFull(),
             ])
             ->statePath('data');
     }
@@ -186,6 +209,8 @@ class GeneralSettings extends Page implements HasForms
             'social_instagram' => 'social',
             'social_facebook' => 'social',
             'social_youtube' => 'social',
+            'standard_shipping_fee' => 'shipping',
+            'free_shipping_threshold' => 'shipping',
         ];
 
         foreach ($fields as $key => $group) {
