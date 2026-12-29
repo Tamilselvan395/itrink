@@ -38,9 +38,7 @@ class RazorpayService
 
         $response = Http::withBasicAuth($this->getKeyId(), $this->getKeySecret())
             ->withOptions([
-                'curl' => [
-                    CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4,
-                ],
+                'force_ip_resolve' => 'v4',
             ])
             ->acceptJson()
             ->post('https://api.razorpay.com/v1/orders', [
