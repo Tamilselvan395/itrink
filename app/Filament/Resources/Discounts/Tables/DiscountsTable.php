@@ -18,9 +18,14 @@ class DiscountsTable
                 TextColumn::make('code')
                     ->searchable(),
                 TextColumn::make('type')
+                    ->badge()
+                    ->formatStateUsing(fn (string $state): string => $state === 'fixed' ? 'Fixed (₹)' : 'Percentage (%)')
+                    ->color(fn (string $state): string => $state === 'fixed' ? 'info' : 'success')
                     ->searchable(),
                 TextColumn::make('value')
-                    ->numeric()
+                    ->formatStateUsing(fn ($state, $record): string => $record->type === 'fixed'
+                        ? '₹' . number_format((float) $state, 2)
+                        : rtrim(rtrim(number_format((float) $state, 2), '0'), '.') . '%')
                     ->sortable(),
                 TextColumn::make('min_order_amount')
                     ->numeric()
